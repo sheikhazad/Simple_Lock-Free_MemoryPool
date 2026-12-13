@@ -209,7 +209,7 @@ public:
         FreeNode* old_head = _freeList.load(std::memory_order_acquire);
         while (old_head)
         {
-            FreeNode* new_head = old_head->next; //(A) Reading old_head means need to synchronise with the one which published in (B)
+            FreeNode* new_head = old_head->next; //(A) Dereference old_head to read "next" means need to synchronise with the one which published in (B)
         
             if (_freeList.compare_exchange_weak(
                     old_head,
@@ -254,12 +254,15 @@ public:
        FreeNode* old_head = _freeList.load(std::memory_order_relaxed);
        while (true)
        {
-           node->next = old_head;
+           node->next = old_head;//(A) Compare with allocate().
+                                  //We only copy the pointer value into node's next. 
+                                  //We dont dereference old_head or read its contents.
+                                  //So, (B) below doesnt need acquire
 
            if (_freeList.compare_exchange_weak(
                 old_head, node,
                 std::memory_order_release,
-                std::memory_order_relaxed))
+                std::memory_order_relaxed)) //(B)
            {
                break;
            }
