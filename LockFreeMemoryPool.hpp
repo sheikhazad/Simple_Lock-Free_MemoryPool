@@ -166,23 +166,22 @@ public:
         }
 
         // Slow path: global lock-free free list
-        while (true) 
+        // Can be outside while() as wrong old_head will be updated by CAS failure.
+        // Need acquire as flush_local_cache() release 
+        FreeNode* old_head = _freeList.load(std::memory_order_acquire);
+        while (old_head)
         {
-           FreeNode* old_head = _freeList.load(std::memory_order_acquire);
-           if (!old_head)
-               return nullptr;
-
-           FreeNode* new_head = old_head->next;
-
-           if (_freeList.compare_exchange_weak(
-                  old_head,
-                  new_head,
-                  std::memory_order_acquire,
-                  std::memory_order_relaxed)) 
+            FreeNode* new_head = old_head->next;
+        
+            if (_freeList.compare_exchange_weak(
+                    old_head,
+                    new_head,
+                    std::memory_order_acquire,
+                    std::memory_order_relaxed))
             {
-              return reinterpret_cast<T*>(old_head);
+                return reinterpret_cast<T*>(old_head);
             }
-         }
+        }
         // Pool exhausted
         return nullptr;
     }
