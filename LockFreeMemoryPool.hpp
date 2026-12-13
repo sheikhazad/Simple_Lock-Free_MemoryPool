@@ -1,5 +1,21 @@
-//Lock‑Free Fixed‑Size Memory Pool - Simpler version
 // LockFreeMemoryPool.hpp
+// Lock-Free Fixed-Size Memory Pool
+//
+// IMPORTANT:
+// All instances of the same template specialization share the same
+// static thread_local cache variables (_localCache and _localCacheCount).
+//
+// For example:
+// LockFreeMemoryPool<int, 100> p1;
+// LockFreeMemoryPool<int, 100> p2;
+//
+// Both instances access the same cache within a given thread.
+// The cache is thread-specific, but NOT instance-specific.
+//
+// See LockFreeMemoryPool_2.hpp for the simpler instance-specific
+// implementation.
+
+
 #pragma once
 #include <cstddef>   // std::size_t, std::byte
 #include <atomic>    // std::atomic
