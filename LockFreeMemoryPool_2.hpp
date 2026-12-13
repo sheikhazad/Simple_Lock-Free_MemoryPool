@@ -157,14 +157,14 @@ public:
         // When a client allocates a slot, we return its address as T*:
         FreeNode* head = nullptr;
         //constexpr std::size_t stride = roundUpToNextAlignofT();
-        constexpr std::size_t stride = stride();
+        constexpr std::size_t slot_stride = stride();
         for (std::size_t i = 0; i < poolSize; ++i) {
             /*T may require alignment greater than 1:
              * alignof(T) could be 8, 16, 32, etc.
              * _byteBuffer + i * sizeof(T) does NOT guarantee alignment
             */
             //auto* new_node = reinterpret_cast<FreeNode*>(_byteBuffer + i * sizeof(T));
-            auto* new_node = reinterpret_cast<FreeNode*>(_byteBuffer + i * stride);
+            auto* new_node = reinterpret_cast<FreeNode*>(_byteBuffer + i * slot_stride);
             new_node->next = head;
             head = new_node;
         }
