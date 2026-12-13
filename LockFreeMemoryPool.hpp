@@ -193,7 +193,8 @@ public:
                     old_head,
                     new_head,
                     std::memory_order_acquire,
-                    std::memory_order_relaxed))
+                    std::memory_order_acquire)) //(B) A failed CAS updates old_head. Next iteration dereferences old_head->next in (A) 
+                                                // above, so that newly observed pointer needs acquire semantics.
             {
                 return reinterpret_cast<T*>(old_head);
             }
