@@ -184,7 +184,7 @@ public:
         // Slow path: global lock-free free list
         // Can be outside while() as wrong old_head will be updated by CAS failure.
         // Need acquire as flush_local_cache() release 
-        FreeNode* old_head = _freeList.load(std::memory_order_acquire);
+        FreeNode* old_head = _freeList.load(std::memory_order_acquire); //(A) Reading old_head means need to synchronise with the one which published in (B)
         while (old_head)
         {
             FreeNode* new_head = old_head->next;
