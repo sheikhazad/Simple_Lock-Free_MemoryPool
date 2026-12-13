@@ -32,8 +32,10 @@ class LockFreeMemoryPool {
     // Global lock-free free list head (aligned to avoid false sharing)
     alignas(CACHE_LINE) std::atomic<FreeNode*> _freeList;
 
-    // Raw contiguous storage for N objects
-    std::byte* _byteBuffer; //Not T*
+    // Raw contiguous storage for N objects.
+    // Use std::byte* rather than T* because the pool manages raw memory,
+    // not constructed T objects. Return T* to the client when storage is allocated.
+    std::byte* _byteBuffer;
 
     // Per-thread fast-path cache (no atomics needed)
     //static data members belong to the class, not the object (unlike non-static)
@@ -110,11 +112,19 @@ public:
         //::operator new throw bad_alloc{} already by default [ without std::nothrow ]
         //_byteBuffer = static_cast<std::byte*>(::operator new[](size, std::align_val_t{CACHE_LINE})); //Array allocation is also correct
 
+        
+        /*At this point:
+        - We have allocated size bytes.
+        - The starting address is aligned to 64 bytes.
+        - We have not constructed any T objects.
+        - The memory is simply available for our pool to manage. */
         //Give me at least 'size' bytes whose starting address is aligned to 64 bytes.
         _byteBuffer = static_cast<std::byte*>(::operator new(size, std::align_val_t{CACHE_LINE}) );
         
 
-        // Build the initial free list (simple singly-linked list)
+        // divide memory in _byteBuffer into fixed-size slots.
+        // Each slot temporarily stores a FreeNode when it is available in the free list.
+        // When a client allocates a slot, we return its address as T*:
         FreeNode* head = nullptr;
         constexpr std::size_t stride = roundUpToNextAlignofT();
         for (std::size_t i = 0; i < poolSize; ++i) {
@@ -151,6 +161,7 @@ public:
             FreeNode* n = _localCache;
             _localCache = n->next;
             _localCacheCount-- ;
+            //When a client allocates a slot, we return its address as T*
             return reinterpret_cast<T*>(n);
         }
 
