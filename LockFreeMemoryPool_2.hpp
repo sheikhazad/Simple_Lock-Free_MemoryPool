@@ -90,6 +90,10 @@ class LockFreeMemoryPool {
         alignof(T) > alignof(FreeNode)
             ? alignof(T)
             : alignof(FreeNode);
+
+
+    static constexpr std::size_t ALLOCATION_ALIGNMENT =
+    CACHE_LINE > STRIDE_ALIGNMENT ? CACHE_LINE : STRIDE_ALIGNMENT;
     
     static constexpr std::size_t stride() noexcept
     {
@@ -149,7 +153,7 @@ public:
         - We have not constructed any T objects.
         - The memory is simply available for our pool to manage. */
         //Give me at least 'size' bytes whose starting address is aligned to 64 bytes.
-        _byteBuffer = static_cast<std::byte*>(::operator new(size, std::align_val_t{CACHE_LINE}) );
+        _byteBuffer = static_cast<std::byte*>(::operator new(size, std::align_val_t{ALLOCATION_ALIGNMENT}) );
         
 
         // divide memory in _byteBuffer into fixed-size slots.
@@ -179,7 +183,7 @@ public:
         //Cant use delte[] as malloc/calloc/aligned_alloc needs free()
         //std::free(_byteBuffer);
         //::operator delete[]( _byteBuffer, std::align_val_t{CACHE_LINE}); //Array allocation is also correct
-        ::operator delete(_byteBuffer, std::align_val_t{CACHE_LINE});
+        ::operator delete(_byteBuffer, std::align_val_t{ALLOCATION_ALIGNMENT});
     }
 
     /**
