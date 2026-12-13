@@ -1,19 +1,14 @@
-
 // LockFreeMemoryPool_2.hpp
 // Lock-Free Fixed-Size Memory Pool
 //
 // IMPORTANT:
-// All instances of the same template specialization DO NOT share memory pool here unlike in LockFreeMemoryPool.hpp where
-// static thread_local cache variables (_localCache and _localCacheCount) are shared between instances of same class in same thread.
+// Unlike LockFreeMemoryPool.hpp, this implementation does not use
+// static thread_local cache variables.
 //
-// For example:
-// LockFreeMemoryPool<int, 100> p1;
-// LockFreeMemoryPool<int, 100> p2;
-//
-// Both instances will not access access the same cache within a given thread as static thread_local cache is removed here.
-//
-// See LockFreeMemoryPool_2.hpp for thread-specific, which shares same cache for all instances of same class specialisaiton in same thread.
-// implementation.
+// Each instance maintains its own independent global free list.
+// Therefore, instances of the same template specialization do not
+// share cached nodes or allocated storage.
+// It's not ABA safe
 
 
 #pragma once
@@ -30,7 +25,6 @@ constexpr std::size_t CACHE_LINE = 64;
  * Key properties:
  * - Preallocates N objects of type T.
  * - Lock-free global free list (CAS).
- * - Thread-local cache for ultra-fast allocation.
  * - No dynamic fallback: allocation returns nullptr when pool is exhausted.
  */
 template<typename T, std::size_t poolSize>
@@ -80,21 +74,39 @@ class LockFreeMemoryPool {
          Mask             = 11110000
                             --------
          Result           = 00100000  (32)
-     */
-    static constexpr std::size_t roundUpToNextAlignofT(){
+     *//*
+    static constexpr std::size_t roundUpToNextAlignofT()
+    {
         return (sizeof(T) + alignof(T) - 1) & 
                 ~(alignof(T) - 1);
+    }*/
+    
+    static constexpr std::size_t STRIDE_SIZE =
+        sizeof(T) > sizeof(FreeNode)
+            ? sizeof(T)
+            : sizeof(FreeNode);
+
+    static constexpr std::size_t STRIDE_ALIGNMENT =
+        alignof(T) > alignof(FreeNode)
+            ? alignof(T)
+            : alignof(FreeNode);
+    
+    static constexpr std::size_t stride() noexcept
+    {
+        return (STRIDE_SIZE + STRIDE_ALIGNMENT - 1)
+               & ~(STRIDE_ALIGNMENT - 1);
     }
 
     // Total bytes required for N objects
     static constexpr std::size_t total_bytes() noexcept {
         //return poolSize * sizeof(T);
-        //We use actual spacing stride = roundUpToNextAlignofT();
         //If stride > sizeof(T), we need poolSize * stride 
         //not poolSize * sizeof(T)
-        constexpr std::size_t stride = roundUpToNextAlignofT();
+        //constexpr std::size_t stride = roundUpToNextAlignofT();
+        constexpr std::size_t stride = stride();
         return poolSize * stride;
     }
+
 
 public:
     
@@ -144,7 +156,8 @@ public:
         // Each slot temporarily stores a FreeNode when it is available in the free list.
         // When a client allocates a slot, we return its address as T*:
         FreeNode* head = nullptr;
-        constexpr std::size_t stride = roundUpToNextAlignofT();
+        //constexpr std::size_t stride = roundUpToNextAlignofT();
+        constexpr std::size_t stride = stride();
         for (std::size_t i = 0; i < poolSize; ++i) {
             /*T may require alignment greater than 1:
              * alignof(T) could be 8, 16, 32, etc.
@@ -188,7 +201,7 @@ public:
 
         // Slow path: global lock-free free list
         // Can be outside while() as wrong old_head will be updated by CAS failure.
-        // Need acquire as flush_local_cache() release 
+        // Acquire pairs with release publication in deallocate().
         FreeNode* old_head = _freeList.load(std::memory_order_acquire);
         while (old_head)
         {
