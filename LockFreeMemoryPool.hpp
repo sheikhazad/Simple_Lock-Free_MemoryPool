@@ -229,22 +229,26 @@ private:
        _localCache = remaining;
        _localCacheCount -= count;
 
-    // Push batch to global list
-    while (true) 
-    {
+        
+        // Push batch to global list
+        // Can be outside while() as wrong old_head will be updated by CAS failure.
         FreeNode* old_head = _freeList.load(std::memory_order_relaxed);
-        tail->next = old_head;
-
-        if (_freeList.compare_exchange_weak(
-                old_head,
-                batch_head,
-                std::memory_order_release,
-                std::memory_order_relaxed)) 
+        while (true)
         {
-            break;
-        }
-    }//while()
+            tail->next = old_head;
+        
+            if (_freeList.compare_exchange_weak(
+                    old_head,
+                    batch_head,
+                    std::memory_order_release,
+                    std::memory_order_relaxed))
+            {
+                break;
+            }
+        } //while()
+        
   }
+
 };
 
 // Definition of thread-local cache pointer
