@@ -52,9 +52,9 @@ class LockFreeMemoryPool {
        alignof(T) = 16
        Step 1: 24 + 16 - 1 = 39
        Step 2:
-         alignof(T) = 16  -> 10000
-         alignof(T)-1     -> 01111
-         ~(alignof(T)-1)  -> 11110000
+         alignof(T)       = 00010000  (16)
+         alignof(T) - 1   = 00001111  (15)
+         ~(alignof(T)-1)  = 11110000
        Step 3:
          39 in binary = 100111
          mask         = 11110000
