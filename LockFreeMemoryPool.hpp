@@ -56,9 +56,10 @@ class LockFreeMemoryPool {
          alignof(T) - 1   = 00001111  (15)
          ~(alignof(T)-1)  = 11110000
        Step 3:
-         39 in binary = 100111
-         mask         = 11110000
-         result       = 100000 (32)
+         39               = 00100111
+         Mask             = 11110000
+                            --------
+         Result           = 00100000  (32)
      */
     static constexpr std::size_t roundUpToNextAlignofT(){
         return (sizeof(T) + alignof(T) - 1) & 
