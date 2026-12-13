@@ -103,8 +103,8 @@ class LockFreeMemoryPool {
         //If stride > sizeof(T), we need poolSize * stride 
         //not poolSize * sizeof(T)
         //constexpr std::size_t stride = roundUpToNextAlignofT();
-        constexpr std::size_t stride = stride();
-        return poolSize * stride;
+        constexpr std::size_t slot_stride = stride();
+        return poolSize * slot_stride;
     }
 
 
