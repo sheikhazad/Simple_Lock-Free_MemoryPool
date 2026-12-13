@@ -244,24 +244,27 @@ public:
     }
    ********************************************************************************************************************/
      
-    void deallocate(T* ptr) noxcept
-    {
-        if (!ptr)
-            return;
-    
-        auto* node = reinterpret_cast<FreeNode*>(ptr);
-    
-        FreeNode* old_head = _freeList.load(std::memory_order_relaxed);
-    
-        do
-        {
-            node->next = old_head;
-        }
-        while (!_freeList.compare_exchange_weak(
-                    old_head, node,
-                    std::memory_order_release,
-                    std::memory_order_relaxed));
-    }
+   void deallocate(T* ptr) noexcept
+   {
+       if (!ptr)
+          return;
+
+       auto* node = reinterpret_cast<FreeNode*>(ptr);
+
+       FreeNode* old_head = _freeList.load(std::memory_order_relaxed);
+       while (true)
+       {
+           node->next = old_head;
+
+           if (_freeList.compare_exchange_weak(
+                old_head, node,
+                std::memory_order_release,
+                std::memory_order_relaxed))
+           {
+               break;
+           }
+       }
+   }
 
 private: 
 
