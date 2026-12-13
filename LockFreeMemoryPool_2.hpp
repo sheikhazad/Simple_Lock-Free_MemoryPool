@@ -8,7 +8,7 @@
 // Each instance maintains its own independent global free list.
 // Therefore, instances of the same template specialization do not
 // share cached nodes or allocated storage.
-// It's not ABA safe
+// Implementation is not ABA safe
 
 
 #pragma once
