@@ -209,13 +209,14 @@ public:
         FreeNode* old_head = _freeList.load(std::memory_order_acquire);
         while (old_head)
         {
-            FreeNode* new_head = old_head->next;
+            FreeNode* new_head = old_head->next; //(A) Reading old_head means need to synchronise with the one which published in (B)
         
             if (_freeList.compare_exchange_weak(
                     old_head,
                     new_head,
                     std::memory_order_acquire,
-                    std::memory_order_relaxed))
+                    std::memory_order_acquire)) //(B) A failed CAS updates old_head. Next iteration dereferences old_head->next in (A) 
+                                                // above, so that newly observed pointer needs acquire semantics.
             {
                 return reinterpret_cast<T*>(old_head);
             }
@@ -243,7 +244,7 @@ public:
     }
    ********************************************************************************************************************/
      
-    void deallocate(T* ptr)
+    void deallocate(T* ptr) noxcept
     {
         if (!ptr)
             return;
