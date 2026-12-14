@@ -152,7 +152,7 @@ public:
         - The starting address is aligned to 64 bytes.
         - We have not constructed any T objects.
         - The memory is simply available for our pool to manage. */
-        //Give me at least 'size' bytes whose starting address is aligned to 64 bytes.
+        //Give me at least 'size' bytes whose starting address is aligned to ALLOCATION_ALIGNMENT bytes.
         _byteBuffer = static_cast<std::byte*>(::operator new(size, std::align_val_t{ALLOCATION_ALIGNMENT}) );
         
 
